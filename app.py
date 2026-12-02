@@ -1,7 +1,8 @@
 # app.py
 # Aplicación web en Streamlit para analizar el sentimiento de comentarios.
-# El usuario indica a qué se dedica la empresa, escribe un comentario y la app
-# dice si es Positivo, Negativo o Neutral.
+# El modelo se entrenó con reseñas de productos de comida pedidos en Amazon
+# (Amazon Fine Food Reviews), por eso la app indica al usuario sobre qué
+# tipo de comentario debe escribir y le muestra ejemplos.
 # Si el comentario está en español, se traduce a inglés antes de pasarlo al modelo,
 # porque el modelo se entrenó con reseñas en inglés.
 
@@ -27,8 +28,8 @@ st.markdown(
     /* Color de títulos y textos (café rosado oscuro para que se lea bien) */
     h1, h2, h3, label, .stMarkdown p { color: #4A2C3A; }
 
-    /* Cuadros de texto blancos con borde rosa */
-    textarea, input[type="text"] {
+    /* Cuadro de texto blanco con borde rosa */
+    textarea {
         background-color: #FFFFFF !important;
         color: #4A2C3A !important;
         border: 2px solid #FF8FB1 !important;
@@ -84,26 +85,42 @@ modelo = cargar_modelo()
 
 # ---------- Interfaz ----------
 st.title("🌸 Analizador de Sentimientos")
-st.write(
-    "Cuéntame a qué se dedica la empresa, escribe un comentario sobre ella "
-    "y el modelo dirá si es positivo, negativo o neutral."
+
+# Texto de contexto en negrita: explica sobre qué debe ser el comentario
+st.markdown(
+    "**Comentarios sobre productos de comida pedidos en la página de Amazon "
+    "(café, papas, snacks, salsas, dulces, té, etc.). Escribe tu opinión sobre el "
+    "producto: su sabor, su calidad o su estado al llegar.**"
 )
 
-# --- Paso 1: contexto de la empresa ---
-st.subheader("1. Contexto de la empresa")
-empresa = st.text_input("Nombre de la empresa:", placeholder="Ejemplo: Dulce Rincón")
-actividad = st.text_area(
-    "¿A qué se dedica o qué vende?",
-    height=100,
-    placeholder="Ejemplo: Es una pastelería que vende pasteles, galletas y café.",
-)
+st.write("El modelo dirá si tu comentario es positivo, negativo o neutral.")
 
-# --- Paso 2: comentario a analizar ---
-st.subheader("2. Comentario")
+# Ejemplos de comentarios para que el usuario sepa cómo escribirlos
+with st.expander("💡 Ver ejemplos de comentarios"):
+    st.markdown(
+        """
+        **Positivos**
+        - El café salió excelente, con muy buen sabor y aroma.
+        - Las papas llegaron frescas y crujientes, las recomiendo.
+        - La salsa está deliciosa y el producto llegó en perfecto estado.
+
+        **Negativos**
+        - El café estaba vencido y sabía horrible.
+        - Las papas llegaron aplastadas y de mala calidad.
+        - La salsa llegó derramada y no la volvería a comprar.
+
+        **Neutrales**
+        - El café está normal, ni bueno ni malo.
+        - Las papas están bien, nada especial.
+        - La salsa es regular, esperaba un poco más.
+        """
+    )
+
+# Cuadro de texto donde el usuario escribe el comentario
 texto = st.text_area(
-    "Escribe tu opinión sobre la empresa:",
-    height=130,
-    placeholder="Ejemplo: Los pasteles son deliciosos y la atención fue excelente",
+    "Escribe tu comentario sobre el producto:",
+    height=150,
+    placeholder="Ejemplo: El café salió excelente, muy buen sabor",
 )
 
 # Casilla para activar o desactivar la traducción
@@ -113,9 +130,9 @@ usar_traduccion = st.checkbox(
 
 # Botón para ejecutar el análisis
 if st.button("Analizar Sentimiento"):
-    # Validamos que el usuario llenó los tres campos
-    if not empresa.strip() or not actividad.strip() or not texto.strip():
-        st.warning("Por favor completa el nombre de la empresa, a qué se dedica y el comentario.")
+    # Validamos que el usuario escribió algo
+    if not texto.strip():
+        st.warning("Por favor escribe un comentario primero.")
     else:
         # 1) Traducimos si la casilla está activada
         texto_modelo = traducir_a_ingles(texto) if usar_traduccion else texto
@@ -128,19 +145,14 @@ if st.button("Analizar Sentimiento"):
         probabilidades = modelo.predict_proba([texto_limpio])[0]
         confianza = max(probabilidades) * 100
 
-        # 4) Resumen del contexto y del comentario analizado
+        # 4) Resultado con color según la categoría
         st.subheader("Resultado")
-        st.markdown(f"**Empresa:** {empresa}")
-        st.markdown(f"**Actividad:** {actividad}")
-        st.markdown(f"**Comentario:** {texto}")
-
-        # 5) Resultado con color según la categoría
         if prediccion == "Positivo":
-            st.success(f"😀 El comentario sobre {empresa} es: {prediccion}")
+            st.success(f"😀 El comentario es: {prediccion}")
         elif prediccion == "Negativo":
-            st.error(f"😞 El comentario sobre {empresa} es: {prediccion}")
+            st.error(f"😞 El comentario es: {prediccion}")
         else:
-            st.info(f"😐 El comentario sobre {empresa} es: {prediccion}")
+            st.info(f"😐 El comentario es: {prediccion}")
 
         st.write(f"**Confianza del modelo:** {confianza:.1f}%")
 
