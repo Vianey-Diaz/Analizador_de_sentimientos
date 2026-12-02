@@ -4,14 +4,16 @@
 **Asignatura:** Inteligencia Artificial / Computación en la Nube — Ing. Asalia Zavala
 
 ## Descripción
-Servicio web que analiza una reseña escrita por el usuario y la clasifica como **Positivo**, **Negativo** o **Neutral**,
-mostrando el porcentaje de confianza del modelo. Si la reseña está en español, la app la traduce a inglés antes de
-analizarla, porque el modelo se entrenó con reseñas en inglés.
+Servicio web que analiza un comentario sobre productos de comida pedidos en Amazon y lo clasifica
+como **Positivo**, **Negativo** o **Neutral**, mostrando el porcentaje de confianza del modelo.
+Si el comentario está en español, la app lo traduce a inglés antes de analizarlo, porque el modelo
+se entrenó con reseñas en inglés.
 
 ## Enlaces
 - **Dataset (Kaggle):** https://www.kaggle.com/datasets/snap/amazon-fine-food-reviews
-- **Notebook en Google Colab:** PEGA_AQUI_EL_ENLACE_DE_TU_COLAB
-- **Aplicación en Streamlit:** PEGA_AQUI_EL_ENLACE_DE_TU_APP_STREAMLIT
+- **Notebook en Google Colab:** https://colab.research.google.com/drive/1vEttbJFSvzBUXGHXrUM1GnwL72HLpee8?usp=sharing
+- **Aplicación en Streamlit:** https://sentimientoscoment-azkmo8x7ozk4jc9vhzdibey-vianeydiaz.streamlit.app/
+- **Repositorio en GitHub:** https://github.com/Vianey-Diaz/Analizador_de_sentimientos
 
 ## Modelo
 - Datos: Amazon Fine Food Reviews. 1-2 estrellas = Negativo, 3 = Neutral, 4-5 = Positivo.
@@ -29,32 +31,36 @@ analizarla, porque el modelo se entrenó con reseñas en inglés.
     accuracy                           0.71      3000
    macro avg       0.71      0.71      0.71      3000
 weighted avg       0.71      0.71      0.71      3000
-
 ```
 
+La clase **Neutral** es la más difícil de clasificar (f1 de 0.62), porque los comentarios de 3 estrellas
+mezclan palabras positivas y negativas. Las clases Positivo y Negativo se clasifican mejor.
+
 ## Evidencia de pruebas
+
 **Métricas de evaluación en Colab**
 
-![Metricas en Colab](captura_colab.png)
+![Métricas en Colab](Colab_captura.png)
 
 **Matriz de confusión**
 
-![Matriz de confusion](matriz_confusion.png)
+![Matriz de confusión](Matriz_confusion.png)
 
 **Clasificador funcionando en Streamlit**
 
-![App en Streamlit](captura_streamlit.png)
+![App en Streamlit](Streamlit_captura.png)
 
 ## Estructura del repositorio
 ```
-analizador-sentimientos/
-├── app.py                        # Aplicación web en Streamlit
-├── requirements.txt              # Librerías necesarias
-├── modelo_sentimientos.joblib    # Modelo exportado desde Google Colab
-├── entrenamiento.ipynb           # Notebook ejecutado en Google Colab
-├── dataset_muestra_15000.csv     # Muestra usada para entrenar
-├── matriz_confusion.png
-├── .streamlit/config.toml        # Tema rosa pastel
+Analizador_de_sentimientos/
+├── app.py                                       # Aplicación web en Streamlit
+├── requirements.txt                             # Librerías necesarias
+├── modelo_sentimientos.joblib                   # Modelo exportado desde Google Colab
+├── Analizador_de_sentimientos_Vianey_Diaz.ipynb # Notebook ejecutado en Google Colab
+├── dataset_muestra_15000.csv                    # Muestra usada para entrenar
+├── Matriz_confusion.png                         # Matriz de confusión
+├── Colab_captura.png                            # Evidencia: métricas en Colab
+├── Streamlit_captura.png                        # Evidencia: app en Streamlit
 └── README.md
 ```
 
