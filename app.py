@@ -7,10 +7,11 @@
 # porque el modelo se entrenó con reseñas en inglés.
 
 import re
+import unicodedata
 import streamlit as st
 import joblib
 import pandas as pd
-from deep_translator import GoogleTranslator
+from deep_translator import GoogleTranslator, MyMemoryTranslator
 
 # ---------- Configuración de la página ----------
 st.set_page_config(page_title="Analizador de Sentimientos", page_icon="🌸")
@@ -70,15 +71,89 @@ def cargar_modelo():
     return joblib.load("modelo_sentimientos.joblib")
 
 
-# ---------- Traducción ----------
+# ---------- Diccionario básico español -> inglés (último recurso) ----------
+# Se usa solo si los traductores en línea fallan. Las palabras van sin tildes.
+DICCIONARIO = {
+    # Estado y calidad del producto
+    "llego": "arrived", "llegaron": "arrived", "perfecto": "perfect", "estado": "condition",
+    "calidad": "quality", "producto": "product", "productos": "products",
+    "vencido": "expired", "vencida": "expired", "vencidos": "expired",
+    "agrio": "sour", "agria": "sour", "rancio": "stale", "rancias": "stale", "rancia": "stale",
+    "fresco": "fresh", "fresca": "fresh", "frescos": "fresh", "frescas": "fresh",
+    "crujiente": "crunchy", "crujientes": "crunchy", "blandas": "soft", "blanda": "soft",
+    "derramada": "spilled", "derramado": "spilled", "aplastadas": "crushed",
+    # Opiniones positivas
+    "delicioso": "delicious", "deliciosa": "delicious", "deliciosos": "delicious",
+    "riquisimo": "delicious", "riquisima": "delicious", "rico": "tasty", "rica": "tasty",
+    "excelente": "excellent", "bueno": "good", "buena": "good", "bien": "good",
+    "encanto": "loved", "encanta": "love", "encantaron": "loved", "recomiendo": "recommend",
+    "recomendado": "recommended", "suave": "smooth", "mejor": "best",
+    # Opiniones negativas
+    "malo": "bad", "mala": "bad", "mal": "bad", "pesimo": "terrible", "pesima": "terrible",
+    "horrible": "horrible", "fatal": "awful", "asqueroso": "disgusting",
+    "decepcion": "disappointment", "decepcionante": "disappointing", "salieron": "were",
+    "salio": "was", "peor": "worst",
+    # Neutrales
+    "normal": "average", "regular": "average", "cumple": "okay", "nada": "nothing",
+    "especial": "special", "esperaba": "expected", "poco": "little", "mas": "more",
+    # Productos
+    "cafe": "coffee", "papas": "chips", "papa": "chip", "salsa": "sauce", "dulces": "candy",
+    "galletas": "cookies", "sabor": "flavor", "aroma": "aroma", "olor": "smell",
+    # Palabras de conexión
+    "no": "not", "ni": "nor", "muy": "very", "mucho": "very much", "pero": "but",
+    "y": "and", "es": "is", "esta": "is", "estaba": "was", "estan": "are",
+    "sabia": "tasted", "sabe": "tastes", "comprar": "buy", "compraria": "buy",
+    "volveria": "would", "vuelvo": "go back", "volver": "go back",
+    "vale": "worth", "cuesta": "cost", "tiempo": "time",
+}
+
+
+def quitar_tildes(texto):
+    # Quita tildes y diéresis: "café" -> "cafe"
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn"
+    )
+
+
+def traducir_con_diccionario(texto):
+    # Traducción básica palabra por palabra; las palabras desconocidas se dejan igual
+    palabras = re.findall(r"[a-z]+", quitar_tildes(texto.lower()))
+    return " ".join(DICCIONARIO.get(p, p) for p in palabras)
+
+
+# ---------- Traducción con respaldo ----------
+def parece_sin_traducir(original, resultado):
+    # Si el resultado es igual al original y tiene letras de español, no se tradujo
+    igual = resultado.strip().lower() == original.strip().lower()
+    return igual and any(c in original.lower() for c in "áéíóúñ¿¡")
+
+
 def traducir_a_ingles(texto):
-    """Traduce el texto a inglés. Si falla, devuelve el texto original."""
+    """Traduce el texto a inglés.
+    Devuelve (texto_traducido, metodo, lista_de_errores).
+    Orden: Google Translate -> MyMemory -> diccionario interno."""
+    errores = []
+
+    # Intento 1: Google Translate (detecta el idioma solo)
     try:
-        # source="auto" detecta el idioma solo; target="en" = inglés
-        return GoogleTranslator(source="auto", target="en").translate(texto)
-    except Exception:
-        # Sin conexión o servicio caído: seguimos con el texto original
-        return texto
+        resultado = GoogleTranslator(source="auto", target="en").translate(texto)
+        if resultado and resultado.strip() and not parece_sin_traducir(texto, resultado):
+            return resultado, "google", errores
+        errores.append("Google: devolvió el texto sin traducir")
+    except Exception as e:
+        errores.append(f"Google: {type(e).__name__}")
+
+    # Intento 2: MyMemory (traductor gratuito de respaldo, origen español)
+    try:
+        resultado = MyMemoryTranslator(source="es-ES", target="en-GB").translate(texto)
+        if resultado and resultado.strip() and not parece_sin_traducir(texto, resultado):
+            return resultado, "mymemory", errores
+        errores.append("MyMemory: devolvió el texto sin traducir")
+    except Exception as e:
+        errores.append(f"MyMemory: {type(e).__name__}")
+
+    # Intento 3: diccionario interno (menos preciso, pero siempre disponible)
+    return traducir_con_diccionario(texto), "diccionario", errores
 
 
 modelo = cargar_modelo()
@@ -135,7 +210,20 @@ if st.button("Analizar Sentimiento"):
         st.warning("Por favor escribe un comentario primero.")
     else:
         # 1) Traducimos si la casilla está activada
-        texto_modelo = traducir_a_ingles(texto) if usar_traduccion else texto
+        if usar_traduccion:
+            texto_modelo, metodo, errores = traducir_a_ingles(texto)
+        else:
+            texto_modelo, metodo, errores = texto, "ninguno", []
+
+        # Si se usó el diccionario interno, avisamos que es menos preciso
+        if metodo == "diccionario":
+            st.warning(
+                "Los traductores en línea no respondieron, así que se usó un traductor "
+                "básico interno. El resultado puede ser menos preciso."
+            )
+            with st.expander("Detalle técnico"):
+                for e in errores:
+                    st.write(f"- {e}")
 
         # 2) Limpiamos el texto igual que en el entrenamiento
         texto_limpio = limpiar_texto(texto_modelo)
@@ -156,6 +244,10 @@ if st.button("Analizar Sentimiento"):
 
         st.write(f"**Confianza del modelo:** {confianza:.1f}%")
 
+        # Si la confianza es baja, lo indicamos
+        if confianza < 50:
+            st.caption("El modelo tiene poca seguridad con este comentario.")
+
         # Mostramos qué texto recibió realmente el modelo
         if usar_traduccion:
             st.caption(f"Texto enviado al modelo: {texto_modelo}")
@@ -163,3 +255,7 @@ if st.button("Analizar Sentimiento"):
         # Gráfico de probabilidades por clase
         datos = pd.DataFrame({"Probabilidad (%)": probabilidades * 100}, index=modelo.classes_)
         st.bar_chart(datos)
+
+# ---------- Pie de página con el nombre de la estudiante ----------
+st.markdown("---")
+st.caption("Desarrollado por Vianey Amirany Diaz Morales")
