@@ -159,7 +159,7 @@ def traducir_a_ingles(texto):
 modelo = cargar_modelo()
 
 # ---------- Interfaz ----------
-st.title("🌸 Analizador de Sentimientos")
+st.title("🌸 Analizador de Sentimientos (NLP) - UNAH -Vianey Diaz")
 
 # Texto de contexto en negrita: explica sobre qué debe ser el comentario
 st.markdown(
